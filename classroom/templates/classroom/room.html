@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="rw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ishuri: {{ room_name }}</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; }
+        .overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.96); z-index: 100; display: none; flex-direction: column; justify-content: center; align-items: center; padding: 20px; text-align: center; gap: 12px; }
+        .overlay input { padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: white; font-size: 15px; width: 100%; max-width: 300px; }
+        header { background: #1e293b; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; gap: 10px; flex-wrap: wrap; }
+        .badge { background: #0284c7; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: bold; margin-left: 6px; }
+        .main-container { display: flex; flex: 1; min-height: calc(100vh - 108px); }
+        .stage { flex: 2.2; display: flex; flex-direction: column; padding: 12px; gap: 12px; }
+        #screenContainer { flex: 1; min-height: 300px; background: #020617; border-radius: 12px; display: none; position: relative; overflow: hidden; border: 2px solid #38bdf8; }
+        #screenVideo { width: 100%; height: 100%; object-fit: contain; background: #020617; }
+        #remoteScreenImg { width: 100%; height: 100%; object-fit: contain; background: #020617; display: none; }
+        .screen-banner { position: absolute; top: 10px; left: 10px; background: rgba(2, 132, 199, 0.92); color: white; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; }
+        #screenStatus { font-size: 12px; color: #94a3b8; }
+        #voiceBanner { font-size: 12px; color: #38bdf8; background: #1e293b; border: 1px solid #334155; padding: 8px 12px; border-radius: 8px; }
+        .member-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+        .member-card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+        .member-name { font-weight: 700; font-size: 14px; }
+        .member-role { font-size: 11px; color: #94a3b8; text-transform: uppercase; }
+        .hand-badge { display: inline-block; background: #eab308; color: #0f172a; font-weight: 700; font-size: 11px; padding: 3px 7px; border-radius: 6px; width: fit-content; }
+        .sidebar { flex: 1; min-width: 310px; max-width: 410px; background: #1e293b; border-left: 1px solid #334155; display: flex; flex-direction: column; }
+        .panel-section { padding: 10px 12px; border-bottom: 1px solid #334155; max-height: 34%; overflow-y: auto; }
+        .panel-section h4 { color: #38bdf8; font-size: 13px; margin-bottom: 8px; }
+        .list-item { display: flex; justify-content: space-between; align-items: center; background: #0f172a; padding: 7px 9px; border-radius: 6px; margin-bottom: 6px; font-size: 12px; gap: 6px; flex-wrap: wrap; }
+        .btn-xs { padding: 4px 7px; border: none; border-radius: 5px; cursor: pointer; font-size: 11px; font-weight: 700; color: white; }
+        .btn-green { background: #16a34a; }
+        .btn-red { background: #dc2626; }
+        .btn-amber { background: #d97706; }
+        .btn-blue { background: #0284c7; }
+        .chat-box { flex: 1; display: flex; flex-direction: column; padding: 10px 12px; }
+        #chatMessages { flex: 1; min-height: 140px; max-height: 260px; overflow-y: auto; font-size: 13px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+        .chat-msg { background: #0f172a; padding: 7px 10px; border-radius: 6px; line-height: 1.35; word-break: break-word; }
+        .chat-input { display: flex; gap: 6px; }
+        .chat-input input { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 13px; }
+        footer { background: #1e293b; padding: 10px 14px; display: flex; justify-content: center; gap: 10px; border-top: 1px solid #334155; flex-wrap: wrap; }
+        .ctrl-btn { padding: 9px 14px; border-radius: 8px; border: none; background: #334155; color: white; cursor: pointer; font-weight: 600; font-size: 13px; }
+        .ctrl-btn:hover { filter: brightness(1.12); }
+        .ctrl-btn.active { background: #0284c7; }
+        .ctrl-btn.danger { background: #dc2626; }
+        @media (max-width: 820px) {
+            .main-container { flex-direction: column; }
+            .sidebar { max-width: 100%; min-width: 0; border-left: none; border-top: 1px solid #334155; }
+        }
+    </style>
+</head>
+<body>
+    <div id="namePromptOverlay" class="overlay">
+        <h2>Injiza Izina Ryawe</h2>
+        <p style="color:#94a3b8; font-size:14px;">Uzasaba Mwarimu ko akwemerera kwinjira mu ishuri <strong>{{ room_name }}</strong>.</p>
+        <input type="text" id="promptNameInput" placeholder="Urugero: king">
+        <button type="button" class="ctrl-btn active" id="promptSubmitBtn">Saba Kwinjira</button>
+    </div>
+
+    <div id="waitingOverlay" class="overlay">
+        <h2>Tegereza gato...</h2>
+        <p style="color: #94a3b8;">Mwarimu (Lecturer) ari kwemeza ko winjira mu ishuri.</p>
+    </div>
+
+    <header>
+        <div>
+            <strong>Ishuri:</strong> {{ room_name }}
+            <span class="badge">{{ role|upper }}</span>
+            <span id="headerUsername" style="margin-left: 8px; font-size: 13px; color: #cbd5e1;">{{ username }}</span>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <button type="button" class="ctrl-btn active" style="padding:6px 11px; font-size:12px;" id="copyLinkBtn">Copy Student Link</button>
+            <div id="timer" style="font-weight:600; font-size:13px;">00:00</div>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <div class="stage">
+            <div id="screenContainer">
+                <video id="screenVideo" autoplay playsinline muted></video>
+                <img id="remoteScreenImg" alt="Shared Screen">
+                <div class="screen-banner" id="screenBanner">Screen iri gusangizwa</div>
+            </div>
+            <div id="screenStatus">Nta screen iri gusangizwa ubu. Kanda "Share Screen" hasi.</div>
+            <div id="voiceBanner">Live Voice Call: Iteguye ? ijwi rimeze nka call isanzwe, nta kwisubiramo kandi nta rusaku.</div>
+            <div class="member-cards" id="memberCards"></div>
+        </div>
+
+        <div class="sidebar">
+            {% if role == 'lecturer' %}
+            <div class="panel-section">
+                <h4>Abasaba Kwinjira (Waiting Room)</h4>
+                <div id="waitingList"><small style="color:#64748b;">Nta muntu utegereje.</small></div>
+            </div>
+            {% endif %}
+
+            <div class="panel-section">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <h4 style="margin:0;">Abari mu Ishuri (<span id="memberCount">0</span>)</h4>
+                    {% if role == 'lecturer' %}
+                    <button type="button" class="btn-xs btn-amber" id="muteAllBtn">Mute Bose</button>
+                    {% endif %}
+                </div>
+                <div id="participantsList"></div>
+            </div>
+
+            <div class="chat-box">
+                <h4>Ubutumwa (Chat)</h4>
+                <div id="chatMessages"></div>
+                <div class="chat-input">
+                    <input type="text" id="chatInput" placeholder="Andika ubutumwa...">
+                    <button type="button" class="ctrl-btn active" style="padding:8px 12px;" id="sendChatBtn">Ohereza</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <button type="button" class="ctrl-btn active" id="micBtn">Mic: ON</button>
+        <button type="button" class="ctrl-btn active" id="screenBtn">Share Screen</button>
+        <input type="file" id="mobileShareInput" accept="image/*" style="display:none;">
+        <button type="button" class="ctrl-btn" id="handBtn">Raise Hand</button>
+        {% if role == 'lecturer' %}
+        <button type="button" class="ctrl-btn danger" id="endClassBtn">Soza Ishuri</button>
+        {% else %}
+        <button type="button" class="ctrl-btn danger" id="leaveClassBtn">Sohoka</button>
+        {% endif %}
+    </footer>
+
+    <canvas id="captureCanvas" style="display:none;"></canvas>
+
+    <script>
+        var ROOM_NAME = "{{ room_name }}";
+        var ROLE = "{{ role }}";
+        var urlParams = new URLSearchParams(window.location.search);
+        var USERNAME = (urlParams.get("name") || "{{ username }}" || "").trim();
+        var CLIENT_ID = sessionStorage.getItem("vc_cid_" + ROOM_NAME + "_" + ROLE) || "";
+
+        var micEnabled = true;
+        var forceMutedByLecturer = false;
+        var micStarted = false;
+
+        var audioStream = null;
+        var captureCtx = null;
+        var captureSource = null;
+        var scriptNode = null;
+        var muteGainNode = null;
+        var pcmAccum = [];
+        var pcmAccumSamples = 0;
+
+        var playbackCtx = null;
+        var nextPlayTime = 0;
+        var lastVoiceSeq = 0;
+
+        var canShareScreen = (ROLE === "lecturer");
+        var screenStream = null;
+        var captureTimer = null;
+        var mobileSharingActive = false;
+        var iAmSharingScreen = false;
+        var lastMsgIds = [];
+        var allowedScreenNoticeShown = false;
+
+        function esc(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function postJson(url, payload) {
+            return fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            }).then(function(r) { return r.json(); });
+        }
+
+        function setVoiceStatus(msg) {
+            var el = document.getElementById("voiceBanner");
+            if (el) el.textContent = msg;
+        }
+
+        function ensurePlaybackCtx() {
+            var Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            if (!playbackCtx) {
+                playbackCtx = new Ctx();
+                nextPlayTime = playbackCtx.currentTime;
+            }
+            if (playbackCtx.state === "suspended") {
+                playbackCtx.resume().catch(function() {});
+            }
+            return playbackCtx;
+        }
+
+        function floatTo16BitPcmBytes(float32Arr) {
+            var buf = new ArrayBuffer(float32Arr.length * 2);
+            var view = new DataView(buf);
+            for (var i = 0; i < float32Arr.length; i++) {
+                var s = Math.max(-1, Math.min(1, float32Arr[i]));
+                view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+            }
+            return new Uint8Array(buf);
+        }
+
+        function bytesToBase64(uint8Arr) {
+            var bin = "";
+            var chunkSize = 0x8000;
+            for (var i = 0; i < uint8Arr.length; i += chunkSize) {
+                bin += String.fromCharCode.apply(null, uint8Arr.subarray(i, i + chunkSize));
+            }
+            return btoa(bin);
+        }
+
+        function base64ToFloat32(b64) {
+            var bin = atob(b64);
+            var len = bin.length;
+            var samples = new Float32Array(len / 2);
+            var view = new DataView(new ArrayBuffer(len));
+            var u8 = new Uint8Array(view.buffer);
+            for (var i = 0; i < len; i++) {
+                u8[i] = bin.charCodeAt(i);
+            }
+            for (var j = 0; j < samples.length; j++) {
+                samples[j] = view.getInt16(j * 2, true) / 32768;
+            }
+            return samples;
+        }
+
+        function sendPcmBlock(floatSamples, rate) {
+            if (!CLIENT_ID) return;
+            var active = (ROLE === "lecturer") ? micEnabled : (micEnabled && !forceMutedByLecturer);
+            if (!active) return;
+
+            var sumSq = 0;
+            for (var i = 0; i < floatSamples.length; i++) {
+                sumSq += floatSamples[i] * floatSamples[i];
+            }
+            var rms = Math.sqrt(sumSq / floatSamples.length);
+            if (rms < 0.004) return;
+
+            var pcmBytes = floatTo16BitPcmBytes(floatSamples);
+            var b64 = bytesToBase64(pcmBytes);
+
+            postJson("/api/room/" + encodeURIComponent(ROOM_NAME) + "/voice-frame/", {
+                client_id: CLIENT_ID,
+                username: USERNAME,
+                pcm: b64,
+                sample_rate: rate
+            }).catch(function() {});
+        }
+
+        function playLivePcmFrame(b64, sampleRate, speakerName) {
+            if (!b64) return;
+            if (ROLE !== "lecturer" && forceMutedByLecturer) return;
+
+            var ctx = ensurePlaybackCtx();
+            if (!ctx) return;
+
+            try {
+                var samples = base64ToFloat32(b64);
+                if (!samples.length) return;
+                var sr = sampleRate || 16000;
+                var buffer = ctx.createBuffer(1, samples.length, sr);
+                buffer.getChannelData(0).set(samples);
+
+                var src = ctx.createBufferSource();
+                src.buffer = buffer;
+                src.connect(ctx.destination);
+
+                var now = ctx.currentTime;
+                if (nextPlayTime < now - 0.12 || nextPlayTime > now + 0.35) {
+                    nextPlayTime = now + 0.02;
+                }
+                src.start(nextPlayTime);
+                nextPlayTime += buffer.duration;
+                setVoiceStatus("Live Call: Hari kuvuga " + (speakerName || "umuntu mu ishuri") + " (face-to-face live audio).");
+            } catch (e) {}
+        }
+
+        function initLiveMicrophone() {
+            ensurePlaybackCtx();
+            if (micStarted) {
+                if (captureCtx && captureCtx.state === "suspended") {
+                    captureCtx.resume().catch(function() {});
+                }
+                applyMicTrackState();
+                return;
+            }
+            if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+                setVoiceStatus("Live Voice Call: Browser ntishyigikiye microphone.");
+                return;
+            }
+            micStarted = true;
+
+            navigator.mediaDevices.getUserMedia({
+                audio: {
+                    channelCount: 1,
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true
+                },
+                video: false
+            }).then(function(stream) {
+                audioStream = stream;
+                var Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+
+                captureCtx = new Ctx({ sampleRate: 16000 });
+                captureSource = captureCtx.createMediaStreamSource(stream);
+                scriptNode = captureCtx.createScriptProcessor(2048, 1, 1);
+                muteGainNode = captureCtx.createGain();
+                muteGainNode.gain.value = 0;
+
+                var targetSamples = Math.round(captureCtx.sampleRate * 0.22);
+
+                scriptNode.onaudioprocess = function(ev) {
+                    var active = (ROLE === "lecturer") ? micEnabled : (micEnabled && !forceMutedByLecturer);
+                    if (!active || !CLIENT_ID) {
+                        pcmAccum = [];
+                        pcmAccumSamples = 0;
+                        return;
+                    }
+                    var input = ev.inputBuffer.getChannelData(0);
+                    var copy = new Float32Array(input.length);
+                    copy.set(input);
+                    pcmAccum.push(copy);
+                    pcmAccumSamples += copy.length;
+
+                    if (pcmAccumSamples >= targetSamples) {
+                        var merged = new Float32Array(pcmAccumSamples);
+                        var offset = 0;
+                        for (var i = 0; i < pcmAccum.length; i++) {
+                            merged.set(pcmAccum[i], offset);
+                            offset += pcmAccum[i].length;
+                        }
+                        pcmAccum = [];
+                        pcmAccumSamples = 0;
+                        sendPcmBlock(merged, captureCtx.sampleRate);
+                    }
+                };
+
+                captureSource.connect(scriptNode);
+                scriptNode.connect(muteGainNode);
+                muteGainNode.connect(captureCtx.destination);
+                applyMicTrackState();
+            }).catch(function() {
+                setVoiceStatus("Live Voice Call: Ntibyakunze gufungura microphone (reba permission).");
+            });
+        }
+
+        function applyMicTrackState() {
+            var active = (ROLE === "lecturer") ? micEnabled : (micEnabled && !forceMutedByLecturer);
+            if (audioStream) {
+                var tracks = audioStream.getAudioTracks();
+                for (var i = 0; i < tracks.length; i++) {
+                    tracks[i].enabled = active;
+                }
+            }
+            if (active && captureCtx && captureCtx.state === "suspended") {
+                captureCtx.resume().catch(function() {});
+            }
+            if (!active) {
+                pcmAccum = [];
+                pcmAccumSamples = 0;
+            }
+            if (ROLE !== "lecturer" && forceMutedByLecturer) {
+                setVoiceStatus("Live Voice Call: Mic yawe yafunzwe na Lecturer (MUTED).");
+            } else if (!active) {
+                setVoiceStatus("Live Voice Call: Mic irafunze (Mic: OFF). Kanda 'Mic: ON' uvuge nka call.");
+            } else {
+                setVoiceStatus("Live Voice Call: Mic irafunguye (" + USERNAME + ") ? umeze nk'uri mu ishuri face-to-face.");
+            }
+        }
+
+        function stopLiveMicrophone() {
+            pcmAccum = [];
+            pcmAccumSamples = 0;
+            if (scriptNode) {
+                try { scriptNode.disconnect(); } catch (e) {}
+                scriptNode.onaudioprocess = null;
+                scriptNode = null;
+            }
+            if (captureSource) {
+                try { captureSource.disconnect(); } catch (e) {}
+                captureSource = null;
+            }
+            if (muteGainNode) {
+                try { muteGainNode.disconnect(); } catch (e) {}
+                muteGainNode = null;
+            }
+            if (captureCtx) {
+                try { captureCtx.close(); } catch (e) {}
+                captureCtx = null;
+            }
+            if (audioStream) {
+                audioStream.getTracks().forEach(function(t) { t.stop(); });
+                audioStream = null;
+            }
+            micStarted = false;
+        }
+
+        function startJoinAndSync() {
+            if (!USERNAME) {
+                if (ROLE === "lecturer") {
+                    USERNAME = "Lecturer";
+                } else {
+                    document.getElementById("namePromptOverlay").style.display = "flex";
+                    return;
+                }
+            }
+            document.getElementById("headerUsername").textContent = USERNAME;
+            if (ROLE !== "lecturer") {
+                document.getElementById("waitingOverlay").style.display = "flex";
+            }
+
+            postJson("/api/room/" + encodeURIComponent(ROOM_NAME) + "/join/", {
+                name: USERNAME,
+                role: ROLE,
+                client_id: CLIENT_ID
+            }).then(function(res) {
+                if (res && res.client_id) {
+                    CLIENT_ID = res.client_id;
+                    sessionStorage.setItem("vc_cid_" + ROOM_NAME + "_" + ROLE, CLIENT_ID);
+                }
+                if (res && (res.status === "banned" || res.status === "ended")) {
+                    stopLiveMicrophone();
+                    alert(res.message || "Ntabwo ushobora kwinjira.");
+                    window.location.href = "/";
+                    return;
+                }
+                if (res && res.status === "admitted") {
+                    document.getElementById("waitingOverlay").style.display = "none";
+                    initLiveMicrophone();
+                } else if (res && res.status === "waiting") {
+                    document.getElementById("waitingOverlay").style.display = "flex";
+                }
+                pollState();
+                setInterval(pollState, 220);
+            }).catch(function() {});
+        }
+
+        function pollState() {
+            var q = "client_id=" + encodeURIComponent(CLIENT_ID) +
+                    "&role=" + encodeURIComponent(ROLE) +
+                    "&voice_seq=" + encodeURIComponent(String(lastVoiceSeq));
+            fetch("/api/room/" + encodeURIComponent(ROOM_NAME) + "/state/?" + q)
+                .then(function(r) { return r.ok ? r.json() : null; })
+                .then(function(data) {
+                    if (!data) return;
+
+                    if (data.status === "ended" && ROLE !== "lecturer") {
+                        stopScreenShare();
+                        stopLiveMicrophone();
+                        alert("Ishuri rirangiye!");
+                        window.location.href = "/";
+                        return;
+                    }
+                    if (data.status === "removed" && ROLE !== "lecturer") {
+                        stopScreenShare();
+                        stopLiveMicrophone();
+                        alert("Wakuwe mu ishuri cyangwa wahagaritswe na Lecturer.");
+                        window.location.href = "/";
+                        return;
+                    }
+                    if (data.status === "waiting") {
+                        document.getElementById("waitingOverlay").style.display = "flex";
+                        return;
+                    }
+                    if (data.status === "admitted") {
+                        document.getElementById("waitingOverlay").style.display = "none";
+                        if (!micStarted) initLiveMicrophone();
+                    }
+
+                    if (data.me) {
+                        var wasForceMuted = forceMutedByLecturer;
+                        if (ROLE === "lecturer" || (data.me && data.me.role === "lecturer")) {
+                            forceMutedByLecturer = false;
+                        } else {
+                            forceMutedByLecturer = !!data.me.muted;
+                            if (forceMutedByLecturer) {
+                                micEnabled = false;
+                            } else if (wasForceMuted && !forceMutedByLecturer) {
+                                micEnabled = true;
+                            }
+                        }
+                        updateMicButton();
+                        applyMicTrackState();
+
+                        if (data.me.can_screen || ROLE === "lecturer") {
+                            canShareScreen = true;
+                            if (data.me.can_screen && ROLE !== "lecturer" && !allowedScreenNoticeShown) {
+                                allowedScreenNoticeShown = true;
+                                alert("Mwarimu yakwemereye gusangira screen yawe! Kanda 'Share Screen'.");
+                            }
+                        }
+                    }
+
+                    if (typeof data.voice_seq === "number" && data.voice_seq > lastVoiceSeq) {
+                        lastVoiceSeq = data.voice_seq;
+                        if (data.voice_pcm && data.voice_owner !== CLIENT_ID) {
+                            playLivePcmFrame(data.voice_pcm, data.voice_rate, data.voice_owner_name);
+                        }
+                    }
+
+                    renderWaiting(data.waiting || []);
+                    renderParticipants(data.participants || []);
+                    renderMessages(data.messages || []);
+                    renderSharedScreen(
+                        data.screen_active,
+                        data.screen_owner,
+                        data.screen_owner_name || "",
+                        data.shared_frame || ""
+                    );
+                })
+                .catch(function() {});
+        }
+
+        function renderSharedScreen(active, ownerId, ownerName, frameData) {
+            var container = document.getElementById("screenContainer");
+            var videoEl = document.getElementById("screenVideo");
+            var imgEl = document.getElementById("remoteScreenImg");
+            var banner = document.getElementById("screenBanner");
+            var statusEl = document.getElementById("screenStatus");
+
+            var isOwnerMe = (ownerId && ownerId === CLIENT_ID);
+
+            if (!active) {
+                if (!iAmSharingScreen) {
+                    container.style.display = "none";
+                    imgEl.style.display = "none";
+                    imgEl.src = "";
+                    videoEl.style.display = "block";
+                    statusEl.textContent = 'Nta screen iri gusangizwa ubu. Kanda "Share Screen" hasi.';
+                }
+                return;
+            }
+
+            container.style.display = "block";
+            var label = ownerName || "Umuntu mu ishuri";
+            banner.textContent = "Screen iri gusangizwa na: " + label;
+
+            if (isOwnerMe && screenStream) {
+                imgEl.style.display = "none";
+                videoEl.style.display = "block";
+                statusEl.textContent = "Screen yawe iri gusangizwa na " + label + ".";
+                return;
+            }
+
+            videoEl.style.display = "none";
+            if (frameData) {
+                imgEl.src = frameData;
+                imgEl.style.display = "block";
+                statusEl.textContent = "Screen iri gusangizwa na " + label + ".";
+            } else {
+                imgEl.style.display = "none";
+                statusEl.textContent = "Tegereza gato... screen ya " + label + " irimo gutunganywa.";
+            }
+        }
+
+        function captureAndSendFrame() {
+            if (!iAmSharingScreen || !CLIENT_ID) return;
+
+            if (mobileSharingActive) {
+                var imgEl = document.getElementById("remoteScreenImg");
+                if (imgEl && imgEl.src) {
+                    postJson("/api/room/" + encodeURIComponent(ROOM_NAME) + "/screen-frame/", {
+                        client_id: CLIENT_ID,
+                        username: USERNAME,
+                        frame: imgEl.src
+                    }).catch(function() {});
+                }
+                return;
+            }
+
+            var videoEl = document.getElementById("screenVideo");
+            var canvas = document.getElementById("captureCanvas");
+            if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight) return;
+
+            var targetW = Math.min(videoEl.videoWidth, 960);
+            var targetH = Math.round((videoEl.videoHeight / videoEl.videoWidth) * targetW);
+            canvas.width = targetW;
+            canvas.height = targetH;
+
+            var ctx = canvas.getContext("2d");
+            ctx.drawImage(videoEl, 0, 0, targetW, targetH);
+            var dataUrl = canvas.toDataURL("image/jpeg", 0.55);
+
+            postJson("/api/room/" + encodeURIComponent(ROOM_NAME) + "/screen-frame/", {
+                client_id: CLIENT_ID,
+                username: USERNAME,
+                frame: dataUrl
+            }).catch(function() {});
+        }
+
+        function renderWaiting(waitingList) {
+            if (ROLE !== "lecturer") return;
+            var box = document.getElementById("waitingList");
+            if (!box) return;
+            if (!waitingList.length) {
+                box.innerHTML = "<small style='color:#64748b;'>Nta muntu utegereje.</small>";
+                return;
+            }
+            var html = "";
+            for (var i = 0; i < waitingList.length; i++) {
+                var w = waitingList[i];
+                html += "<div class='list-item'>" +
+                    "<span><strong>" + esc(w.name) + "</strong></span>" +
+                    "<div style='display:flex;gap:4px;'>" +
+                        "<button type='button' class='btn-xs btn-green' data-act='admit' data-uid='" + esc(w.id) + "'>Emere</button>" +
+                        "<button type='button' class='btn-xs btn-red' data-act='reject' data-uid='" + esc(w.id) + "'>Anga</button>" +
+                    "</div>" +
+                "</div>";
+            }
+            box.innerHTML = html;
+        }
+
+        function renderParticipants(members) {
+            document.getElementById("memberCount").textContent = String(members.length);
+            var list = document.getElementById("participantsList");
+            var cards = document.getElementById("memberCards");
+
+            var listHtml = "";
+            var cardsHtml = "";
+            for (var i = 0; i < members.length; i++) {
+                var m = members[i];
+                var isMe = m.id === CLIENT_ID;
+                var nameLabel = isMe ? (m.name + " (Wowe)") : m.name;
+                var tagsArr = [m.role];
+                if (m.muted && m.role !== "lecturer") tagsArr.push("MUTED");
+                if (m.can_screen) tagsArr.push("SCREEN OK");
+                var tags = tagsArr.join(" ? ");
+
+                var controls = "";
+                if (ROLE === "lecturer" && !isMe) {
+                    controls = "<div style='display:flex;gap:3px;flex-wrap:wrap;'>" +
+                        "<button type='button' class='btn-xs btn-amber' data-act='mute_user' data-uid='" + esc(m.id) + "'>Mute</button>" +
+                        "<button type='button' class='btn-xs btn-green' data-act='unmute_user' data-uid='" + esc(m.id) + "'>Unmute</button>" +
+                        "<button type='button' class='btn-xs btn-blue' data-act='allow_screen' data-uid='" + esc(m.id) + "'>Screen</button>" +
+                        "<button type='button' class='btn-xs btn-red' data-act='kick' data-uid='" + esc(m.id) + "'>Kick</button>" +
+                        "<button type='button' class='btn-xs btn-red' data-act='ban' data-uid='" + esc(m.id) + "'>Ban</button>" +
+                    "</div>";
+                }
+
+                listHtml += "<div class='list-item'><span>" + esc(nameLabel) + " (" + esc(tags) + ")</span>" + controls + "</div>";
+                cardsHtml += "<div class='member-card'>" +
+                    "<div class='member-name'>" + esc(nameLabel) + "</div>" +
+                    "<div class='member-role'>" + esc(m.role + (m.muted && m.role !== "lecturer" ? " ? MUTED" : "")) + "</div>" +
+                    (m.hand ? "<div class='hand-badge'>YAMANUTSE UKUBOKO</div>" : "") +
+                "</div>";
+            }
+
+            list.innerHTML = listHtml;
+            cards.innerHTML = cardsHtml;
+        }
+
+        function renderMessages(msgs) {
+            var ids = [];
+            for (var i = 0; i < msgs.length; i++) ids.push(msgs[i].id);
+            if (JSON.stringify(ids) === JSON.stringify(lastMsgIds)) return;
+            lastMsgIds = ids;
+
+            var box = document.getElementById("chatMessages");
+            var html = "";
+            for (var j = 0; j < msgs.length; j++) {
+                html += "<div class='chat-msg'><strong>" + esc(msgs[j].sender) + ":</strong> " + esc(msgs[j].text) + "</div>";
+            }
+            box.innerHTML = html;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function doAction(action, targetId) {
+            if (action === "mute_all" && ROLE === "lecturer") {
+                micEnabled = true;
+                forceMutedByLecturer = false;
+                updateMicButton();
+                applyMicTrackState();
+                initLiveMicrophone();
+            }
+            postJson("/api/room/" + encodeURIComponent(ROOM_NAME) + "/action/", {
+                action: action,
+                client_id: CLIENT_ID,
+                target_id: targetId || "",
+                role: ROLE,
+                username: USERNAME
+            }).then(function() {
+                if (action === "end_class") {
+                    stopScreenShare();
+                    stopLiveMicrophone();
+                    alert("Ishuri rirangiye!");
+                    window.location.href = "/";
+                    return;
+                }
+                pollState();
+            }).catch(function() {});
+        }
+
+        function updateMicButton() {
+            var btn = document.getElementById("micBtn");
+            if (forceMutedByLecturer && ROLE !== "lecturer") {
+                btn.textContent = "Mic: LOCKED";
+                btn.classList.remove("active");
+                return;
+            }
+            btn.textContent = micEnabled ? "Mic: ON" : "Mic: OFF";
+            if (micEnabled) btn.classList.add("active");
+            else btn.classList.remove("active");
+        }
+
+        function toggleMic() {
+            ensurePlaybackCtx();
+            if (forceMutedByLecturer && ROLE !== "lecturer") {
+                alert("Mwarimu yafunze microphone yawe!");
+                return;
+            }
+            micEnabled = !micEnabled;
+            updateMicButton();
+            if (!micStarted && micEnabled) {
+                initLiveMicrophone();
+            } else {
+                applyMicTrackState();
+            }
+        }
+
+        function toggleScreenShare() {
+            var btn = document.getElementById("screenBtn");
+            var container = document.getElementById("screenContainer");
+            var videoEl = document.getElementById("screenVideo");
+            var imgEl = document.getElementById("remoteScreenImg");
+            var statusEl = document.getElementById("screenStatus");
+
+            if (!canShareScreen && ROLE !== "lecturer") {
+                alert("Sabira Mwarimu akwemere gusangira screen (buto 'Screen' iruhande rw'izina ryawe).");
+                return;
+            }
+
+            if (iAmSharingScreen || screenStream || mobileSharingActive) {
+                stopScreenShare();
+                return;
+            }
+
+            if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === "function") {
+                navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
+                    .then(function(stream) {
+                        screenStream = stream;
+                        iAmSharingScreen = true;
+                        imgEl.style.display = "none";
+                        videoEl.style.display = "block";
+                        videoEl.srcObject = screenStream;
+                        videoEl.play().catch(function() {});
+                        container.style.display = "block";
+                        btn.textContent = "Stop Screen";
+                        btn.classList.add("danger");
+                        btn.classList.remove("active");
+                        statusEl.textContent = "Screen yawe iri gusangizwa na " + USERNAME + ".";
+
+                        if (CLIENT_ID) {
+                            postJson("/api/room/" + encodeURIComponent(ROOM_NAME) + "/action/", {
+                                action: "screen_state",
+                                client_id: CLIENT_ID,
+                                role: ROLE,
+                                username: USERNAME,
+                                active: true
+                            }).then(function() {
+                                setTimeout(captureAndSendFrame, 250);
+                            }).catch(function() {});
+                        }
+
+                        if (captureTimer) clearInterval(captureTimer);
+                        captureTimer = setInterval(captureAndSendFrame, 350);
+
+                        var track = screenStream.getVideoTracks()[0];
+                        if (track) track.onended = function() { stopScreenShare(); };
+                    })
+                    .catch(function() {
+                        statusEl.textContent = "Gusangira screen byahagaritswe cyangwa byanzwe.";
+                    });
+                return;
+            }
+
+            document.getElementById("mobileShareInput").click();
+        }
+
+        function handleMobileShareFile(input) {
+            var file = input.files && input.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                var dataUrl = (e.target && e.target.result) || "";
+                if (!dataUrl) return;
+                mobileSharingActive = true;
+                iAmSharingScreen = true;
+                var container = document.getElementById("screenContainer");
+                var videoEl = document.getElementById("screenVideo");
+                var imgEl = document.getElementById("remoteScreenImg");
+                var btn = document.getElementById("screenBtn");
+
+                videoEl.style.display = "none";
+                imgEl.src = dataUrl;
+                imgEl.style.display = "block";
+                container.style.display = "block";
+                btn.textContent = "Stop Screen";
+                btn.classList.add("danger");
+                btn.classList.remove("active");
+                document.getElementById("screenStatus").textContent = "Screen yawe iri gusangizwa na " + USERNAME + ".";
+
+                if (CLIENT_ID) {
+                    postJson("/api/room/" + encodeURIComponent(ROOM_NAME) + "/action/", {
+                        action: "screen_state",
+                        client_id: CLIENT_ID,
+                        role: ROLE,
+                        username: USERNAME,
+                        active: true,
+                        frame: dataUrl
+                    }).catch(function() {});
+                }
+            };
+            reader.readAsDataURL(file);
+            input.value = "";
+        }
+
+        function stopScreenShare() {
+            if (captureTimer) {
+                clearInterval(captureTimer);
+                captureTimer = null;
+            }
+            if (screenStream) {
+                screenStream.getTracks().forEach(function(t) { t.stop(); });
+                screenStream = null;
+            }
+            mobileSharingActive = false;
+            iAmSharingScreen = false;
+
+            var videoEl = document.getElementById("screenVideo");
+            var imgEl = document.getElementById("remoteScreenImg");
+            videoEl.srcObject = null;
+            videoEl.style.display = "block";
+            imgEl.src = "";
+            imgEl.style.display = "none";
+            document.getElementById("screenContainer").style.display = "none";
+
+            var btn = document.getElementById("screenBtn");
+            btn.classList.remove("danger");
+            btn.classList.add("active");
+            btn.textContent = "Share Screen";
+            document.getElementById("screenStatus").textContent = 'Nta screen iri gusangizwa ubu. Kanda "Share Screen" hasi.';
+
+            if (CLIENT_ID) {
+                postJson("/api/room/" + encodeURIComponent(ROOM_NAME) + "/action/", {
+                    action: "screen_state",
+                    client_id: CLIENT_ID,
+                    role: ROLE,
+                    username: USERNAME,
+                    active: false
+                }).catch(function() {});
+            }
+        }
+
+        function sendChat() {
+            var input = document.getElementById("chatInput");
+            var msg = (input ? input.value : "").trim();
+            if (!msg) return;
+            input.value = "";
+            postJson("/api/room/" + encodeURIComponent(ROOM_NAME) + "/action/", {
+                action: "chat",
+                client_id: CLIENT_ID,
+                role: ROLE,
+                username: USERNAME,
+                message: msg
+            }).then(function() { pollState(); }).catch(function() {});
+        }
+
+        function leaveClass() {
+            stopScreenShare();
+            stopLiveMicrophone();
+            if (CLIENT_ID) {
+                postJson("/api/room/" + encodeURIComponent(ROOM_NAME) + "/action/", {
+                    action: "leave",
+                    client_id: CLIENT_ID,
+                    role: ROLE
+                }).catch(function() {});
+            }
+            window.location.href = "/";
+        }
+
+        function copyStudentLink() {
+            var baseUrl = window.location.origin + "/room/" + encodeURIComponent(ROOM_NAME) + "/?role=student";
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(baseUrl).catch(function() {});
+            }
+            prompt("Kopera iyi link uyohereze abanyeshuri:", baseUrl);
+        }
+
+        document.addEventListener("click", function(e) {
+            ensurePlaybackCtx();
+            var btn = e.target.closest("button[data-act]");
+            if (btn) {
+                doAction(btn.getAttribute("data-act"), btn.getAttribute("data-uid") || "");
+            }
+        });
+
+        document.getElementById("promptSubmitBtn").addEventListener("click", function() {
+            ensurePlaybackCtx();
+            var val = document.getElementById("promptNameInput").value.trim();
+            if (!val) {
+                alert("Andika izina ryawe mbere yo gukomeza.");
+                return;
+            }
+            USERNAME = val;
+            document.getElementById("headerUsername").textContent = USERNAME;
+            document.getElementById("namePromptOverlay").style.display = "none";
+            startJoinAndSync();
+        });
+
+        document.getElementById("copyLinkBtn").addEventListener("click", copyStudentLink);
+        var muteAllBtn = document.getElementById("muteAllBtn");
+        if (muteAllBtn) muteAllBtn.addEventListener("click", function() { doAction("mute_all", ""); });
+
+        document.getElementById("chatInput").addEventListener("keydown", function(e) {
+            if (e.key === "Enter") { e.preventDefault(); sendChat(); }
+        });
+        document.getElementById("sendChatBtn").addEventListener("click", sendChat);
+        document.getElementById("micBtn").addEventListener("click", toggleMic);
+        document.getElementById("screenBtn").addEventListener("click", toggleScreenShare);
+        document.getElementById("mobileShareInput").addEventListener("change", function() { handleMobileShareFile(this); });
+        document.getElementById("handBtn").addEventListener("click", function() { doAction("raise_hand", ""); });
+
+        var endClassBtn = document.getElementById("endClassBtn");
+        if (endClassBtn) endClassBtn.addEventListener("click", function() { doAction("end_class", ""); });
+
+        var leaveClassBtn = document.getElementById("leaveClassBtn");
+        if (leaveClassBtn) leaveClassBtn.addEventListener("click", leaveClass);
+
+        var seconds = 0;
+        setInterval(function() {
+            seconds++;
+            var mins = String(Math.floor(seconds / 60)).padStart(2, "0");
+            var secs = String(seconds % 60).padStart(2, "0");
+            var el = document.getElementById("timer");
+            if (el) el.textContent = mins + ":" + secs;
+        }, 1000);
+
+        startJoinAndSync();
+    </script>
+</body>
+</html>
