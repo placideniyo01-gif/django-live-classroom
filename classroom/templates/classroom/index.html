@@ -3,59 +3,99 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Virtual Classroom Pro - Kwinjira</title>
+    <title>Ishuri rya Placide</title>
     <style>
-        * { box-sizing: border-box; }
-        body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: white; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 16px; }
-        .card { background: #1e293b; padding: 2rem; border-radius: 14px; width: 100%; max-width: 420px; box-shadow: 0 12px 30px rgba(0,0,0,0.55); border: 1px solid #334155; }
-        h2 { text-align: center; margin: 0 0 1.2rem; color: #38bdf8; }
-        label { display: block; margin-top: 12px; font-size: 13px; color: #cbd5e1; }
-        input, select, button { width: 100%; padding: 11px 12px; margin-top: 6px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 15px; }
-        button { background: #0284c7; border: none; font-weight: 700; cursor: pointer; margin-top: 18px; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; }
+        .top-welcome {
+            background: linear-gradient(90deg, #0369a1, #0284c7, #0369a1);
+            color: #ffffff;
+            text-align: center;
+            padding: 12px 16px;
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            border-bottom: 1px solid #38bdf8;
+            box-shadow: 0 2px 10px rgba(2, 132, 199, 0.35);
+        }
+        .center-wrap {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 28px 24px;
+            width: 100%;
+            max-width: 420px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+        }
+        .field { display: flex; flex-direction: column; gap: 6px; }
+        label { font-size: 13px; color: #cbd5e1; font-weight: 600; }
+        input, select {
+            padding: 11px 12px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: #f8fafc;
+            font-size: 15px;
+            outline: none;
+        }
+        input:focus, select:focus { border-color: #38bdf8; }
+        button {
+            margin-top: 6px;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: #0284c7;
+            color: white;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
         button:hover { background: #0369a1; }
-        .hint { font-size: 12px; color: #94a3b8; margin-top: 10px; text-align: center; }
     </style>
 </head>
 <body>
-    <div class="card">
-        <h2>Virtual Classroom Pro</h2>
+    <div class="top-welcome">MURAKAZANEZA MU ISHURI RYA PLACIDE</div>
 
-        <label>Izina ryawe</label>
-        <input type="text" id="username" placeholder="Urugero: placide" required>
-
-        <label>Izina ry'ishuri (Room)</label>
-        <input type="text" id="roomName" value="class1" required>
-
-        <label>Uruhare (Role)</label>
-        <select id="role">
-            <option value="lecturer">Mwarimu (Admin / Lecturer)</option>
-            <option value="student">Umunyeshuri (Student)</option>
-        </select>
-
-        <label>Password ya Lecturer (1234)</label>
-        <input type="password" id="adminPass" value="1234" placeholder="1234">
-
-        <button type="button" onclick="joinClass()">Injira mu Ishuri</button>
-        <div class="hint">Waiting Room + Screen Share + Lecturer Controls + Chat</div>
+    <div class="center-wrap">
+        <form class="card" id="loginForm" method="GET" action="">
+            <div class="field">
+                <label for="roomInput">Izina ry'Ishuri</label>
+                <input type="text" id="roomInput" name="room" placeholder="Andika izina ry'ishuri..." autocomplete="off" required>
+            </div>
+            <div class="field">
+                <label for="nameInput">Izina Ryawe</label>
+                <input type="text" id="nameInput" name="name" placeholder="Andika izina ryawe..." autocomplete="off" required>
+            </div>
+            <div class="field">
+                <label for="roleSelect">Uruhare (Role)</label>
+                <select id="roleSelect" name="role">
+                    <option value="student">Student</option>
+                    <option value="lecturer">Lecturer</option>
+                </select>
+            </div>
+            <button type="submit">Komeza</button>
+        </form>
     </div>
 
     <script>
-        function joinClass() {
-            const name = document.getElementById("username").value.trim();
-            const room = document.getElementById("roomName").value.trim().replace(/\s+/g, "_");
-            const role = document.getElementById("role").value;
-            const pass = document.getElementById("adminPass").value.trim();
-
-            if (!name || !room) {
-                alert("Uzuza izina ryawe n'iry'ishuri!");
-                return;
-            }
-            if (role === "lecturer" && pass !== "1234") {
-                alert("Password ya Lecturer ni 1234");
-                return;
-            }
-            window.location.href = "/room/" + encodeURIComponent(room) + "/?name=" + encodeURIComponent(name) + "&role=" + encodeURIComponent(role);
-        }
+        document.getElementById("loginForm").addEventListener("submit", function(e) {
+            e.preventDefault();
+            var room = document.getElementById("roomInput").value.trim();
+            var name = document.getElementById("nameInput").value.trim();
+            var role = document.getElementById("roleSelect").value;
+            if (!room || !name) return;
+            window.location.href = "/room/" + encodeURIComponent(room) + "/?role=" + encodeURIComponent(role) + "&name=" + encodeURIComponent(name);
+        });
     </script>
 </body>
 </html>
