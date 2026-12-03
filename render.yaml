@@ -5,8 +5,6 @@ services:
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
     startCommand: gunicorn core.wsgi:application --bind 0.0.0.0:
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.11.9
       - key: ALLOWED_HOSTS
         value: "*"
       - key: DEBUG
